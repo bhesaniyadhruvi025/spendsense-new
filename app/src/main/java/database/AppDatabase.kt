@@ -14,7 +14,7 @@ import model.Budget
 
 @Database(
     entities = [Expense::class, Income::class, User::class, Budget::class], 
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

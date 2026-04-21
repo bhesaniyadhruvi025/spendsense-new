@@ -67,6 +67,9 @@ dependencies {
     // DataStore for local settings and PIN
     implementation("androidx.datastore:datastore-preferences:1.1.1")
 
+    // Coil for Image Loading
+    implementation("io.coil-kt:coil-compose:2.6.0")
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

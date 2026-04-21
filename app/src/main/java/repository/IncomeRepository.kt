@@ -10,6 +10,10 @@ class IncomeRepository(private val dao: IncomeDao) {
         dao.insertIncome(income)
     }
 
+    suspend fun updateIncome(income: Income) {
+        dao.updateIncome(income)
+    }
+
     suspend fun deleteIncome(income: Income) {
         dao.deleteIncome(income)
     }

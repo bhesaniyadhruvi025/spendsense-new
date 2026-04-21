@@ -16,25 +16,24 @@ fun NavGraph(navController: NavHostController, viewModel: FinanceViewModel) {
     val prefManager = remember { PreferenceManager(context) }
     
     var showSplash by remember { mutableStateOf(true) }
-    var isAuthenticated by remember { mutableStateOf<Boolean?>(null) }
+    
+    // Reactively observe the username. If it's null/empty, the user is not authenticated.
+    val userName by prefManager.userName.collectAsState(initial = null)
+    val isAuthenticated = !userName.isNullOrBlank()
 
-    // Persistent authentication check
-    LaunchedEffect(Unit) {
-        val name = prefManager.userName.first()
-        isAuthenticated = !name.isNullOrBlank()
-    }
-
-    if (showSplash || isAuthenticated == null) {
+    if (showSplash) {
         SplashScreen(onTimeout = { showSplash = false })
-    } else if (isAuthenticated == false) {
-        AuthenticationScreen(onAuthenticated = { isAuthenticated = true })
+    } else if (!isAuthenticated) {
+        AuthenticationScreen(onAuthenticated = { 
+            // Navigation handled by state change of isAuthenticated
+        })
     } else {
         NavHost(navController, startDestination = Screen.Home.route) {
             composable(Screen.Home.route) {
                 HomeScreen(
                     viewModel = viewModel,
-                    onAddExpenseClick = { navController.navigate("add_expense") },
-                    onAddIncomeClick = { navController.navigate("add_income") },
+                    onAddExpenseClick = { navController.navigate(Screen.AddExpense.route) },
+                    onAddIncomeClick = { navController.navigate(Screen.AddIncome.route) },
                     onSettingsClick = { navController.navigate(Screen.Settings.route) },
                     onAnalyticsClick = { navController.navigate(Screen.Analytics.route) },
                     onBudgetClick = { navController.navigate(Screen.Budget.route) }
@@ -59,13 +58,13 @@ fun NavGraph(navController: NavHostController, viewModel: FinanceViewModel) {
                 )
             }
             
-            composable("add_expense") {
+            composable(Screen.AddExpense.route) {
                 AddExpenseScreen(
                     viewModel = viewModel,
                     onBackClick = { navController.popBackStack() }
                 )
             }
-            composable("add_income") {
+            composable(Screen.AddIncome.route) {
                 AddIncomeScreen(
                     viewModel = viewModel,
                     onBackClick = { navController.popBackStack() }

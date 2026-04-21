@@ -4,10 +4,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -15,15 +17,19 @@ import androidx.navigation.compose.rememberNavController
 import com.example.spendsense.ui.theme.SpendsenseTheme
 import navigation.NavGraph
 import navigation.Screen
+import utils.PreferenceManager
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            SpendsenseTheme {
+            val context = LocalContext.current
+            val prefManager = remember { PreferenceManager(context) }
+            val isDarkModePref by prefManager.isDarkMode.collectAsState(initial = isSystemInDarkTheme())
+
+            SpendsenseTheme(darkTheme = isDarkModePref) {
                 val navController = rememberNavController()
-                // Added Expense, Income, Analytics, and Budget to the bottom bar
                 val bottomBarScreens = listOf(
                     Screen.Home,
                     Screen.AddExpense,
@@ -37,7 +43,6 @@ class MainActivity : ComponentActivity() {
                 
                 LaunchedEffect(navBackStackEntry) {
                     val currentDestination = navBackStackEntry?.destination
-                    // Show bottom bar if current route is one of the main screens
                     showBottomBar = bottomBarScreens.any { it.route == currentDestination?.route }
                 }
 

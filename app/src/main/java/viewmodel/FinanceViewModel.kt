@@ -1,6 +1,9 @@
 package viewmodel
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.viewModelScope
@@ -30,9 +33,25 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         budgetDao.getBudgetForMonth(getCurrentMonth()).asLiveData() 
     }
 
+    // State for editing
+    var editingExpense by mutableStateOf<Expense?>(null)
+    var editingIncome by mutableStateOf<Income?>(null)
+
     fun addExpense(expense: Expense) {
         viewModelScope.launch {
             expenseRepo.addExpense(expense)
+        }
+    }
+
+    fun updateExpense(expense: Expense) {
+        viewModelScope.launch {
+            expenseRepo.updateExpense(expense)
+        }
+    }
+
+    fun deleteExpense(expense: Expense) {
+        viewModelScope.launch {
+            expenseRepo.deleteExpense(expense)
         }
     }
 
@@ -41,10 +60,28 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             incomeRepo.insertIncome(income)
         }
     }
+    
+    fun updateIncome(income: Income) {
+        viewModelScope.launch {
+            incomeRepo.updateIncome(income)
+        }
+    }
+    
+    fun deleteIncome(income: Income) {
+        viewModelScope.launch {
+            incomeRepo.deleteIncome(income)
+        }
+    }
 
     fun setBudget(limit: Double) {
         viewModelScope.launch {
             budgetDao.insertBudget(Budget(month = getCurrentMonth(), limitAmount = limit))
+        }
+    }
+    
+    fun clearAllData() {
+        viewModelScope.launch {
+            db.clearAllTables()
         }
     }
 }

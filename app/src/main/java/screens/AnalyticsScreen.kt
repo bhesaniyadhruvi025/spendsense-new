@@ -2,9 +2,10 @@ package screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -18,15 +19,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import viewmodel.FinanceViewModel
 import java.util.Locale
+import utils.PreferenceManager
+import kotlin.math.atan2
+import kotlin.math.sqrt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnalyticsScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit = {}) {
+    val context = LocalContext.current
+    val prefManager = remember { PreferenceManager(context) }
+    val isDarkMode by prefManager.isDarkMode.collectAsState(initial = false)
+    
     val expenses by viewModel.expenses.observeAsState(emptyList())
     val incomes by viewModel.income.observeAsState(emptyList())
     
@@ -38,6 +48,13 @@ fun AnalyticsScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit = {}) {
         .mapValues { entry -> entry.value.sumOf { it.amount } }
         .toList()
         .sortedByDescending { it.second }
+
+    var showAprilTooltip by remember { mutableStateOf(false) }
+    var selectedCategoryIndex by remember { mutableIntStateOf(-1) }
+
+    val backgroundColor = if (isDarkMode) Color.Black else Color(0xFFF5F7FA)
+    val cardColor = if (isDarkMode) Color(0xFF1E1E1E) else Color.White
+    val textColor = if (isDarkMode) Color.White else Color.Black
 
     Scaffold(
         topBar = {
@@ -51,7 +68,7 @@ fun AnalyticsScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit = {}) {
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF1E88E5))
             )
         },
-        containerColor = Color(0xFFF5F7FA)
+        containerColor = backgroundColor
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier
@@ -68,24 +85,25 @@ fun AnalyticsScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit = {}) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    SummaryCard("Income", "₹${formatAmount(totalIncome)}", Color(0xFF43A047), Modifier.weight(1f))
-                    SummaryCard("Expense", "₹${formatAmount(totalExpense)}", Color(0xFFE53935), Modifier.weight(1f))
-                    SummaryCard("Balance", "₹${formatAmount(balance)}", Color(0xFF1E88E5), Modifier.weight(1f))
+                    SummaryCard("Income", "₹${formatAmount(totalIncome)}", Color(0xFF43A047), Modifier.weight(1f), cardColor)
+                    SummaryCard("Expense", "₹${formatAmount(totalExpense)}", Color(0xFFE53935), Modifier.weight(1f), cardColor)
+                    SummaryCard("Balance", "₹${formatAmount(balance)}", Color(0xFF1E88E5), Modifier.weight(1f), cardColor)
                 }
             }
 
-            // Category Breakdown Card (Donut Chart)
+            // Category Breakdown Card (Interactive Donut Chart)
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = cardColor),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(modifier = Modifier.padding(24.dp)) {
                         Text(
                             "Category Breakdown",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = textColor
                         )
                         Spacer(modifier = Modifier.height(24.dp))
                         
@@ -98,17 +116,34 @@ fun AnalyticsScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit = {}) {
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(modifier = Modifier.size(150.dp), contentAlignment = Alignment.Center) {
-                                    DonutChart(categoryTotals)
+                                Box(modifier = Modifier.size(160.dp), contentAlignment = Alignment.Center) {
+                                    DonutChart(
+                                        data = categoryTotals,
+                                        selectedIndex = selectedCategoryIndex,
+                                        onPartClick = { index ->
+                                            selectedCategoryIndex = if (selectedCategoryIndex == index) -1 else index
+                                        }
+                                    )
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text("₹${formatAmount(totalExpense)}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                                        Text("Total", fontSize = 12.sp, color = Color.Gray)
+                                        if (selectedCategoryIndex != -1) {
+                                            val (category, amount) = categoryTotals[selectedCategoryIndex]
+                                            Text("₹${formatAmount(amount)}", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = textColor)
+                                            Text(category, fontSize = 12.sp, color = Color.Gray)
+                                        } else {
+                                            Text("₹${formatAmount(totalExpense)}", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = textColor)
+                                            Text("Total", fontSize = 12.sp, color = Color.Gray)
+                                        }
                                     }
                                 }
-                                Spacer(modifier = Modifier.width(24.dp))
+                                Spacer(modifier = Modifier.width(16.dp))
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    categoryTotals.take(5).forEach { (category, amount) ->
-                                        LegendItem(category, (amount / totalExpense * 100).toInt())
+                                    categoryTotals.take(5).forEachIndexed { index, (category, amount) ->
+                                        LegendItem(
+                                            category = category, 
+                                            percentage = if (totalExpense > 0) (amount / totalExpense * 100).toInt() else 0,
+                                            isSelected = selectedCategoryIndex == index,
+                                            onClick = { selectedCategoryIndex = if (selectedCategoryIndex == index) -1 else index }
+                                        )
                                     }
                                 }
                             }
@@ -122,35 +157,67 @@ fun AnalyticsScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit = {}) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = cardColor),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(modifier = Modifier.padding(24.dp)) {
                         Text(
                             "Monthly Trend",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = textColor
                         )
                         Spacer(modifier = Modifier.height(24.dp))
                         
                         Row(
-                            modifier = Modifier.fillMaxWidth().height(150.dp),
+                            modifier = Modifier.fillMaxWidth().height(180.dp),
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.Bottom
                         ) {
-                            val months = listOf("Nov", "Dec", "Jan", "Feb", "Mar", "Apr")
-                            val heights = listOf(0.4f, 0.6f, 0.3f, 0.7f, 0.5f, 0.9f)
+                            val months = listOf("November", "December", "January", "February", "March", "April")
                             
-                            months.forEachIndexed { index, month ->
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(40.dp)
-                                            .fillMaxHeight(heights[index])
-                                            .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                                            .background(if (index == 5) Color(0xFF1E88E5) else Color(0xFF64B5F6))
-                                    )
+                            months.forEach { month ->
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally, 
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.Bottom
+                                ) {
+                                    if (month == "April") {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            if (showAprilTooltip) {
+                                                Surface(
+                                                    color = if (isDarkMode) Color.White else Color.Black,
+                                                    shape = RoundedCornerShape(4.dp),
+                                                    modifier = Modifier.padding(bottom = 4.dp)
+                                                ) {
+                                                    Text(
+                                                        "₹${formatAmount(totalExpense)}",
+                                                        color = if (isDarkMode) Color.Black else Color.White,
+                                                        fontSize = 10.sp,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(30.dp)
+                                                    .fillMaxHeight(0.85f)
+                                                    .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                                                    .background(Color(0xFF1E88E5))
+                                                    .clickable { showAprilTooltip = !showAprilTooltip }
+                                            )
+                                        }
+                                    } else {
+                                        // Just placeholder space for other months
+                                        Box(modifier = Modifier.width(30.dp).fillMaxHeight(0.1f))
+                                    }
                                     Spacer(modifier = Modifier.height(8.dp))
-                                    Text(month, fontSize = 10.sp, color = Color.Gray)
+                                    Text(
+                                        text = if (month == "April") month else month.take(3), 
+                                        fontSize = 10.sp, 
+                                        color = textColor.copy(alpha = 0.7f),
+                                        fontWeight = if (month == "April") FontWeight.Bold else FontWeight.Normal,
+                                        maxLines = 1
+                                    )
                                 }
                             }
                         }
@@ -158,62 +225,26 @@ fun AnalyticsScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit = {}) {
                 }
             }
 
-            // Category Bars Card (NEW)
+            // Category Bars Card
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = cardColor),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(modifier = Modifier.padding(24.dp)) {
                         Text(
                             "Category Bars",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = textColor
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         
                         categoryTotals.forEach { (category, amount) ->
-                            val percentage = (amount / totalExpense).toFloat()
-                            CategoryBarItem(category, amount, percentage)
+                            val percentage = if (totalExpense > 0) (amount / totalExpense).toFloat() else 0f
+                            CategoryBarItem(category, amount, percentage, textColor)
                             Spacer(modifier = Modifier.height(12.dp))
-                        }
-                    }
-                }
-            }
-
-            // Smart Insight Card (NEW)
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE3F2FD)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(20.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Text("🤖", fontSize = 24.sp)
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column {
-                            Text(
-                                "Smart Insight",
-                                color = Color(0xFF1976D2),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            val savedAmount = totalIncome - totalExpense
-                            val topCategory = categoryTotals.firstOrNull()?.first ?: "N/A"
-                            val topPercentage = if (totalExpense > 0) (categoryTotals.firstOrNull()?.second ?: 0.0) / totalExpense * 100 else 0.0
-                            
-                            Text(
-                                text = "Great job! You saved ₹${formatAmount(savedAmount)} this month. Your highest spend is $topCategory (${topPercentage.toInt()}%) — try meal prepping to cut this by 15%. You're on track to hit your savings goal!",
-                                fontSize = 14.sp,
-                                color = Color.DarkGray,
-                                lineHeight = 20.sp
-                            )
                         }
                     }
                 }
@@ -225,7 +256,7 @@ fun AnalyticsScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit = {}) {
 }
 
 @Composable
-fun CategoryBarItem(category: String, amount: Double, percentage: Float) {
+fun CategoryBarItem(category: String, amount: Double, percentage: Float, textColor: Color) {
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -235,7 +266,7 @@ fun CategoryBarItem(category: String, amount: Double, percentage: Float) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(getCategoryEmoji(category), fontSize = 18.sp)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(category, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                Text(category, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = textColor)
             }
             Text(
                 text = "₹${String.format(Locale.getDefault(), "%,.0f", amount)} (${(percentage * 100).toInt()}%)",
@@ -251,17 +282,17 @@ fun CategoryBarItem(category: String, amount: Double, percentage: Float) {
                 .height(6.dp)
                 .clip(CircleShape),
             color = getCategoryColor(category),
-            trackColor = Color(0xFFEEEEEE),
+            trackColor = Color(0xFFEEEEEE).copy(alpha = 0.3f),
         )
     }
 }
 
 @Composable
-fun SummaryCard(label: String, amount: String, color: Color, modifier: Modifier = Modifier) {
+fun SummaryCard(label: String, amount: String, color: Color, modifier: Modifier = Modifier, cardColor: Color) {
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
@@ -275,33 +306,82 @@ fun SummaryCard(label: String, amount: String, color: Color, modifier: Modifier 
 }
 
 @Composable
-fun LegendItem(category: String, percentage: Int) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+fun LegendItem(category: String, percentage: Int, isSelected: Boolean, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.clickable { onClick() }
+    ) {
         Box(
             modifier = Modifier
-                .size(8.dp)
+                .size(if (isSelected) 12.dp else 8.dp)
                 .clip(CircleShape)
                 .background(getCategoryColor(category))
         )
         Spacer(modifier = Modifier.width(8.dp))
-        Text("$category $percentage%", fontSize = 12.sp, color = Color.Gray)
+        Text(
+            text = "$category $percentage%", 
+            fontSize = 12.sp, 
+            color = if (isSelected) Color.Black else Color.Gray,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+        )
     }
 }
 
 @Composable
-fun DonutChart(data: List<Pair<String, Double>>) {
-    Canvas(modifier = Modifier.fillMaxSize()) {
+fun DonutChart(
+    data: List<Pair<String, Double>>,
+    selectedIndex: Int,
+    onPartClick: (Int) -> Unit
+) {
+    Canvas(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(data) {
+                detectTapGestures { offset ->
+                    val canvasWidth = size.width.toFloat()
+                    val canvasHeight = size.height.toFloat()
+                    val centerX = canvasWidth / 2f
+                    val centerY = canvasHeight / 2f
+                    
+                    val x = offset.x - centerX
+                    val y = offset.y - centerY
+                    
+                    // Check if click is inside the donut ring (roughly)
+                    val distance = sqrt(x * x + y * y)
+                    if (distance >= (canvasWidth / 4f) && distance <= (canvasWidth / 2f)) {
+                        var angle = Math.toDegrees(atan2(y.toDouble(), x.toDouble())).toFloat()
+                        if (angle < 0) angle += 360f
+                        
+                        // Shift angle to match chart start (-90 degrees)
+                        angle = (angle + 90) % 360
+                        
+                        val total = data.sumOf { it.second }
+                        var currentAngle = 0f
+                        data.forEachIndexed { index, (_, amount) ->
+                            val sweepAngle = (amount / total * 360f).toFloat()
+                            if (angle >= currentAngle && angle <= (currentAngle + sweepAngle)) {
+                                onPartClick(index)
+                                return@detectTapGestures
+                            }
+                            currentAngle += sweepAngle
+                        }
+                    }
+                }
+            }
+    ) {
         var startAngle = -90f
         val total = data.sumOf { it.second }
         
-        data.forEach { (category, amount) ->
+        data.forEachIndexed { index, (category, amount) ->
             val sweepAngle = if (total > 0) (amount / total * 360f).toFloat() else 0f
+            val isSelected = index == selectedIndex
+            
             drawArc(
                 color = getCategoryColor(category),
                 startAngle = startAngle,
                 sweepAngle = sweepAngle,
                 useCenter = false,
-                style = Stroke(width = 40f, cap = StrokeCap.Butt)
+                style = Stroke(width = if (isSelected) 55f else 40f, cap = StrokeCap.Butt)
             )
             startAngle += sweepAngle
         }
@@ -334,8 +414,8 @@ fun getCategoryEmoji(category: String): String {
 
 fun formatAmount(amount: Double): String {
     return if (amount >= 1000) {
-        String.format("%.1fK", amount / 1000)
+        String.format(Locale.getDefault(), "%.1fK", amount / 1000)
     } else {
-        String.format("%.0f", amount)
+        String.format(Locale.getDefault(), "%.0f", amount)
     }
 }

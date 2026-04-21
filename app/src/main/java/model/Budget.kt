@@ -5,7 +5,6 @@ import androidx.room.PrimaryKey
 
 @Entity(tableName = "budget")
 data class Budget(
-    @PrimaryKey(autoGenerate = true) val id: Int = 0,
-    val month: String,
+    @PrimaryKey val month: String, // Month name (e.g., "April") as primary key to allow easy updates
     val limitAmount: Double
 )

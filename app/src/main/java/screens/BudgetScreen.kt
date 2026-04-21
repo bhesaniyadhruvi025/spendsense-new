@@ -1,6 +1,5 @@
 package screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,15 +15,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import viewmodel.FinanceViewModel
 import java.util.Locale
+import utils.PreferenceManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BudgetScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
+    val context = LocalContext.current
+    val prefManager = remember { PreferenceManager(context) }
+    val isDarkMode by prefManager.isDarkMode.collectAsState(initial = false)
+
     val currentBudget by viewModel.currentBudget.observeAsState()
     val expenses by viewModel.expenses.observeAsState(emptyList())
     
@@ -35,16 +40,20 @@ fun BudgetScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
     val budgetLimit = currentBudget?.limitAmount ?: 0.0
     val progress = if (budgetLimit > 0) (totalSpent / budgetLimit).toFloat() else 0f
     
+    val backgroundColor = if (isDarkMode) Color.Black else Color(0xFFF5F7FA)
+    val cardColor = if (isDarkMode) Color(0xFF1E1E1E) else Color.White
+    val textColor = if (isDarkMode) Color.White else Color.Black
+
     val textFieldColors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = Color.Black,
-        unfocusedTextColor = Color.Black,
-        cursorColor = Color.Black,
+        focusedTextColor = textColor,
+        unfocusedTextColor = textColor,
+        cursorColor = textColor,
         focusedBorderColor = Color(0xFF1E88E5),
-        unfocusedBorderColor = Color(0xFFE0E0E0),
+        unfocusedBorderColor = if (isDarkMode) Color(0xFF333333) else Color(0xFFE0E0E0),
         focusedLabelColor = Color(0xFF1E88E5),
         unfocusedLabelColor = Color.Gray,
-        focusedPrefixColor = Color.Black,
-        unfocusedPrefixColor = Color.Black
+        focusedPrefixColor = textColor,
+        unfocusedPrefixColor = textColor
     )
 
     Scaffold(
@@ -59,7 +68,7 @@ fun BudgetScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF1E88E5))
             )
         },
-        containerColor = Color(0xFFF5F7FA)
+        containerColor = backgroundColor
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier
@@ -75,7 +84,7 @@ fun BudgetScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = cardColor),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(modifier = Modifier.padding(24.dp)) {
@@ -84,9 +93,9 @@ fun BudgetScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Budget Status", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.Black)
+                            Text("Budget Status", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = textColor)
                             Surface(
-                                color = if (progress > 0.9f) Color(0xFFFFF1F0) else Color(0xFFF6FFED),
+                                color = if (progress > 0.9f) Color(0xFFFFF1F0) else if (isDarkMode) Color(0xFF142E15) else Color(0xFFF6FFED),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
@@ -107,7 +116,7 @@ fun BudgetScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
                                     "₹${String.format(Locale.getDefault(), "%,.0f", totalSpent)}",
                                     fontSize = 32.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Color.Black
+                                    color = textColor
                                 )
                                 Text("spent out of ₹${String.format(Locale.getDefault(), "%,.0f", budgetLimit)}", color = Color.Gray, fontSize = 14.sp)
                             }
@@ -122,13 +131,13 @@ fun BudgetScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
                                 .height(10.dp)
                                 .clip(CircleShape),
                             color = if (progress > 0.9f) Color(0xFFE53935) else Color(0xFFFFA000),
-                            trackColor = Color(0xFFEEEEEE),
+                            trackColor = if (isDarkMode) Color(0xFF333333) else Color(0xFFEEEEEE),
                         )
                         
                         Spacer(modifier = Modifier.height(12.dp))
                         
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${(progress * 100).toInt()}% used", fontWeight = FontWeight.Medium, fontSize = 14.sp, color = Color.Black)
+                            Text("${(progress * 100).toInt()}% used", fontWeight = FontWeight.Medium, fontSize = 14.sp, color = textColor)
                             Text("₹${String.format(Locale.getDefault(), "%,.0f", (budgetLimit - totalSpent).coerceAtLeast(0.0))} remaining", color = Color.Gray, fontSize = 14.sp)
                         }
                     }
@@ -139,7 +148,7 @@ fun BudgetScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
             item {
                 Button(
                     onClick = { 
-                        budgetInput = budgetLimit.toInt().toString()
+                        budgetInput = if (budgetLimit > 0) budgetLimit.toInt().toString() else ""
                         showDialog = true 
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -151,40 +160,20 @@ fun BudgetScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
                     Text("Adjust Monthly Limit", fontWeight = FontWeight.Bold)
                 }
             }
-
-            // Info Card
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFBE6)),
-                    border = BorderStroke(1.dp, Color(0xFFFFE58F))
-                ) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("💡", fontSize = 20.sp)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            "Setting a realistic budget helps you save more and spend mindfully.",
-                            fontSize = 13.sp,
-                            color = Color(0xFF856404)
-                        )
-                    }
-                }
-            }
         }
     }
 
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
-            containerColor = Color.White,
-            title = { Text("Set Monthly Budget", fontWeight = FontWeight.Bold, color = Color.Black) },
+            containerColor = cardColor,
+            title = { Text("Set Monthly Budget", fontWeight = FontWeight.Bold, color = textColor) },
             text = {
                 OutlinedTextField(
                     value = budgetInput,
                     onValueChange = { budgetInput = it },
                     label = { Text("Monthly Limit") },
-                    prefix = { Text("₹ ") },
+                    prefix = { Text("₹ ", color = textColor) },
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                         keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
                     ),

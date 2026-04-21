@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -23,10 +24,15 @@ import model.Expense
 import viewmodel.FinanceViewModel
 import java.text.SimpleDateFormat
 import java.util.*
+import utils.PreferenceManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddExpenseScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
+    val context = LocalContext.current
+    val prefManager = remember { PreferenceManager(context) }
+    val isDarkMode by prefManager.isDarkMode.collectAsState(initial = false)
+
     var amount by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Food") }
     var paymentMethod by remember { mutableStateOf("Cash") }
@@ -41,10 +47,15 @@ fun AddExpenseScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
         CategoryItem("Others", Icons.Default.Category, Color(0xFF78909C))
     )
 
+    val backgroundColor = if (isDarkMode) Color.Black else Color(0xFFF5F7FA)
+    val cardColor = if (isDarkMode) Color(0xFF1E1E1E) else Color.White
+    val textColor = if (isDarkMode) Color.White else Color.Black
+    val inputBgColor = if (isDarkMode) Color(0xFF2C2C2C) else Color(0xFFF5F5F5)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF5F7FA))
+            .background(backgroundColor)
     ) {
         // Custom Top Bar
         Box(
@@ -77,20 +88,20 @@ fun AddExpenseScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
+                colors = CardDefaults.cardColors(containerColor = cardColor)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Amount *", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                    Text("Amount *", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = textColor)
                     Spacer(modifier = Modifier.height(12.dp))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFFF5F5F5), RoundedCornerShape(12.dp))
+                            .background(inputBgColor, RoundedCornerShape(12.dp))
                             .padding(horizontal = 16.dp, vertical = 20.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("₹", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                            Text("₹", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = textColor)
                             Spacer(modifier = Modifier.width(16.dp))
                             BasicTextField(
                                 value = amount,
@@ -99,12 +110,12 @@ fun AddExpenseScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
                                     fontSize = 24.sp,
                                     fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Start,
-                                    color = Color.Black
+                                    color = textColor
                                 ),
                                 modifier = Modifier.fillMaxWidth(),
                                 decorationBox = { innerTextField ->
                                     if (amount.isEmpty()) {
-                                        Text("450.00", color = Color.LightGray, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                        Text("450.00", color = Color.Gray, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                                     }
                                     innerTextField()
                                 }
@@ -118,10 +129,10 @@ fun AddExpenseScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
+                colors = CardDefaults.cardColors(containerColor = cardColor)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Category", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                    Text("Category", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = textColor)
                     Spacer(modifier = Modifier.height(16.dp))
                     
                     // Grid of categories
@@ -129,7 +140,8 @@ fun AddExpenseScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
                         for (i in categories.indices step 3) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 for (j in 0..2) {
                                     if (i + j < categories.size) {
@@ -137,6 +149,7 @@ fun AddExpenseScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
                                         CategoryChip(
                                             item = cat,
                                             isSelected = selectedCategory == cat.name,
+                                            isDarkMode = isDarkMode,
                                             modifier = Modifier.weight(1f),
                                             onClick = { selectedCategory = cat.name }
                                         )
@@ -154,42 +167,48 @@ fun AddExpenseScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
+                colors = CardDefaults.cardColors(containerColor = cardColor)
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Details", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                    Text("Details", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = textColor)
                     
                     // Payment Method
                     OutlinedTextField(
                         value = paymentMethod,
                         onValueChange = { paymentMethod = it },
+                        label = { Text("Payment Method") },
                         leadingIcon = { Text("💵", modifier = Modifier.padding(start = 8.dp)) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedContainerColor = Color(0xFFF5F5F5),
-                            focusedContainerColor = Color(0xFFF5F5F5),
+                            unfocusedContainerColor = inputBgColor,
+                            focusedContainerColor = inputBgColor,
                             unfocusedBorderColor = Color.Transparent,
                             focusedBorderColor = Color.Transparent,
-                            focusedTextColor = Color.Black,
-                            unfocusedTextColor = Color.Black
+                            focusedTextColor = textColor,
+                            unfocusedTextColor = textColor,
+                            focusedLabelColor = if (isDarkMode) Color(0xFF1E88E5) else Color.Gray,
+                            unfocusedLabelColor = Color.Gray
                         )
                     )
 
-                    // Note
+                    // Note / Description
                     OutlinedTextField(
                         value = note,
                         onValueChange = { note = it },
-                        placeholder = { Text("Swiggy order - biryani", color = Color.Gray) },
+                        label = { Text("Description") },
+                        placeholder = { Text("Enter description (optional)", color = Color.Gray) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedContainerColor = Color(0xFFF5F5F5),
-                            focusedContainerColor = Color(0xFFF5F5F5),
+                            unfocusedContainerColor = inputBgColor,
+                            focusedContainerColor = inputBgColor,
                             unfocusedBorderColor = Color.Transparent,
                             focusedBorderColor = Color.Transparent,
-                            focusedTextColor = Color.Black,
-                            unfocusedTextColor = Color.Black
+                            focusedTextColor = textColor,
+                            unfocusedTextColor = textColor,
+                            focusedLabelColor = if (isDarkMode) Color(0xFF1E88E5) else Color.Gray,
+                            unfocusedLabelColor = Color.Gray
                         )
                     )
                 }
@@ -231,12 +250,12 @@ fun AddExpenseScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
 }
 
 @Composable
-fun CategoryChip(item: CategoryItem, isSelected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun CategoryChip(item: CategoryItem, isSelected: Boolean, isDarkMode: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
-        color = if (isSelected) item.color.copy(alpha = 0.8f) else Color.White,
-        border = if (!isSelected) BorderStroke(1.dp, Color(0xFFE0E0E0)) else null,
+        color = if (isSelected) item.color.copy(alpha = 0.8f) else (if (isDarkMode) Color(0xFF2C2C2C) else Color.White),
+        border = if (!isSelected) BorderStroke(1.dp, if (isDarkMode) Color(0xFF444444) else Color(0xFFE0E0E0)) else null,
         modifier = modifier.height(40.dp)
     ) {
         Row(
@@ -255,7 +274,7 @@ fun CategoryChip(item: CategoryItem, isSelected: Boolean, modifier: Modifier = M
                 item.name, 
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
-                color = if (isSelected) Color.White else Color.Black
+                color = if (isSelected) Color.White else (if (isDarkMode) Color.White else Color.Black)
             )
         }
     }

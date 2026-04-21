@@ -20,11 +20,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import model.Income
+import utils.PreferenceManager
 import viewmodel.FinanceViewModel
 import java.text.SimpleDateFormat
 import java.util.*
@@ -34,9 +36,13 @@ data class IncomeSource(val label: String, val icon: ImageVector, val color: Col
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddIncomeScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
-    var amount by remember { mutableStateOf("35000.00") }
+    val context = LocalContext.current
+    val prefManager = remember { PreferenceManager(context) }
+    val isDarkMode by prefManager.isDarkMode.collectAsState(initial = false)
+
+    var amount by remember { mutableStateOf("") }
     var selectedSource by remember { mutableStateOf("Salary") }
-    var note by remember { mutableStateOf("April salary credit") }
+    var note by remember { mutableStateOf("") }
     
     val sources = listOf(
         IncomeSource("Salary", Icons.Default.BusinessCenter, Color(0xFFE91E63)),
@@ -48,6 +54,11 @@ fun AddIncomeScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
     )
 
     val currentDate = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date()) }
+
+    val backgroundColor = if (isDarkMode) Color.Black else Color(0xFFF5F7FA)
+    val cardColor = if (isDarkMode) Color(0xFF1E1E1E) else Color.White
+    val textColor = if (isDarkMode) Color.White else Color.Black
+    val inputBgColor = if (isDarkMode) Color(0xFF2C2C2C) else Color(0xFFF0F2F5)
 
     Scaffold(
         topBar = {
@@ -66,7 +77,7 @@ fun AddIncomeScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
             modifier = Modifier
                 .padding(paddingValues)
                 .fillMaxSize()
-                .background(Color(0xFFF5F7FA))
+                .background(backgroundColor)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -75,24 +86,27 @@ fun AddIncomeScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
+                colors = CardDefaults.cardColors(containerColor = cardColor)
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Text("Amount *", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                    Text("Amount *", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = textColor)
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedTextField(
                         value = amount,
                         onValueChange = { amount = it },
                         modifier = Modifier.fillMaxWidth(),
                         prefix = { Text("₹ ", fontWeight = FontWeight.Bold, fontSize = 24.sp, color = Color.Gray) },
-                        textStyle = LocalTextStyle.current.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.DarkGray),
+                        placeholder = { Text("0.00", color = Color.Gray, fontSize = 24.sp) },
+                        textStyle = LocalTextStyle.current.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = if (isDarkMode) Color.White else Color.DarkGray),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color(0xFFF0F2F5),
-                            unfocusedContainerColor = Color(0xFFF0F2F5),
+                            focusedContainerColor = inputBgColor,
+                            unfocusedContainerColor = inputBgColor,
                             focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedTextColor = textColor,
+                            unfocusedTextColor = textColor
                         )
                     )
                 }
@@ -102,10 +116,10 @@ fun AddIncomeScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
+                colors = CardDefaults.cardColors(containerColor = cardColor)
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Text("Income Source", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                    Text("Income Source", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = textColor)
                     Spacer(modifier = Modifier.height(16.dp))
                     
                     val rows = sources.chunked(3)
@@ -118,6 +132,7 @@ fun AddIncomeScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
                                 SourceItem(
                                     source = source,
                                     isSelected = selectedSource == source.label,
+                                    isDarkMode = isDarkMode,
                                     modifier = Modifier.weight(1f),
                                     onSelect = { selectedSource = source.label }
                                 )
@@ -132,23 +147,25 @@ fun AddIncomeScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
+                colors = CardDefaults.cardColors(containerColor = cardColor)
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Text("Note (Optional)", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                    Text("Note (Optional)", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = textColor)
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedTextField(
                         value = note,
                         onValueChange = { note = it },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Add a note...") },
+                        placeholder = { Text("Add a note...", color = Color.Gray) },
                         leadingIcon = { Text("📝", modifier = Modifier.padding(start = 8.dp), fontSize = 18.sp) },
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color(0xFFF0F2F5),
-                            unfocusedContainerColor = Color(0xFFF0F2F5),
+                            focusedContainerColor = inputBgColor,
+                            unfocusedContainerColor = inputBgColor,
                             focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedTextColor = textColor,
+                            unfocusedTextColor = textColor
                         )
                     )
                 }
@@ -158,26 +175,26 @@ fun AddIncomeScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
-                border = BorderStroke(1.dp, Color(0xFFC8E6C9))
+                colors = CardDefaults.cardColors(containerColor = if (isDarkMode) Color(0xFF142E15) else Color(0xFFE8F5E9)),
+                border = BorderStroke(1.dp, if (isDarkMode) Color(0xFF2E7D32) else Color(0xFFC8E6C9))
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = true, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = Color(0xFF4CAF50)))
-                        Text("Income Preview", color = Color(0xFF2E7D32), fontWeight = FontWeight.Bold)
+                        Text("Income Preview", color = Color(0xFF4CAF50), fontWeight = FontWeight.Bold)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Source", color = Color.Gray, fontSize = 14.sp)
-                        Text(selectedSource, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                        Text(selectedSource, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = textColor)
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Amount", color = Color.Gray, fontSize = 14.sp)
-                        Text("+₹${if (amount.isEmpty()) "0.00" else amount}", color = Color(0xFF2E7D32), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("+₹${if (amount.isEmpty()) "0.00" else amount}", color = Color(0xFF4CAF50), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Date", color = Color.Gray, fontSize = 14.sp)
-                        Text(currentDate, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.Black)
+                        Text(currentDate, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = textColor)
                     }
                 }
             }
@@ -201,11 +218,11 @@ fun AddIncomeScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
                     .fillMaxWidth()
                     .height(56.dp),
                 shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50))
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF43A047))
             ) {
-                Icon(Icons.Default.Save, contentDescription = null)
+                Icon(Icons.Default.Save, contentDescription = null, tint = Color.White)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Save Income", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Save Income", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
             }
         }
     }
@@ -215,16 +232,17 @@ fun AddIncomeScreen(viewModel: FinanceViewModel, onBackClick: () -> Unit) {
 fun SourceItem(
     source: IncomeSource,
     isSelected: Boolean,
+    isDarkMode: Boolean,
     modifier: Modifier = Modifier,
     onSelect: () -> Unit
 ) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(if (isSelected) Color(0xFF4CAF50) else Color.White)
+            .background(if (isSelected) Color(0xFF43A047) else (if (isDarkMode) Color(0xFF2C2C2C) else Color.White))
             .border(
                 width = 1.dp,
-                color = if (isSelected) Color.Transparent else Color(0xFFE0E0E0),
+                color = if (isSelected) Color.Transparent else (if (isDarkMode) Color(0xFF444444) else Color(0xFFE0E0E0)),
                 shape = RoundedCornerShape(12.dp)
             )
             .clickable { onSelect() }
@@ -240,7 +258,7 @@ fun SourceItem(
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = source.label,
-            color = if (isSelected) Color.White else Color.Black,
+            color = if (isSelected) Color.White else (if (isDarkMode) Color.White else Color.Black),
             fontSize = 12.sp,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
         )
